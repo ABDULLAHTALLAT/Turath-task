@@ -1,0 +1,3 @@
+<form method="post" action="/users{{$u?'/'.$u->id:''}}">@csrf @if($u)@method('PUT')@endif
+<input name="name" value="{{$u?->name}}" placeholder="الاسم" required><input name="email" type="email" value="{{$u?->email}}" placeholder="البريد" required><input name="password" type="password" placeholder="كلمة المرور" autocomplete="new-password">
+@if(auth()->user()->is_admin)@foreach($perms as $group=>$list)<fieldset><legend>{{$group}}</legend>@foreach($list as $k=>$v)<label><input type="checkbox" name="permissions[]" value="{{$k}}" @checked(in_array($k,$u?->permissions??[]))>{{$v}}</label> @endforeach</fieldset>@endforeach @endif<button>حفظ</button></form>

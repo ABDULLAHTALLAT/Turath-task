@@ -1,0 +1,1 @@
+@extends('layout') @section('c')<section><h2>تسجيل الدخول</h2><form method="post">@csrf<input name="email" type="email" placeholder="البريد" required><input name="password" type="password" placeholder="كلمة المرور" required><button>دخول</button></form></section>@endsection

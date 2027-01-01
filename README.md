@@ -1,0 +1,10 @@
+# تراث تسك
+التشغيل (PHP 8.2+):
+```
+composer install
+cp .env.example .env && php artisan key:generate
+# أضف ADMIN_EMAIL و ADMIN_PASSWORD (12 حرفاً على الأقل) في .env
+php artisan migrate --seed && php artisan serve
+```
+الإنتاج: APP_DEBUG=false و HTTPS و SESSION_SECURE_COOKIE=true و SESSION_ENCRYPT=true.
+للملفات الكبيرة ارفع upload_max_filesize و post_max_size في php.ini.
