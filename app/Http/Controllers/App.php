@@ -25,6 +25,19 @@ class App extends Controller {
             'tasks'=>$me->allows('tasks.view')?Task::with('user')->when(!$me->is_admin,fn($q)=>$q->where('user_id',$me->id))->latest()->get():collect(),
             'users'=>($me->allows('users.view')||$me->is_admin)?User::all():collect([$me]),'perms'=>self::PERMS]);
     }
+    public function people(){
+        $me=auth()->user(); $all=$me->allows('users.view');
+        return view('people',['users'=>User::withCount('tasks')->when(!$all,fn($q)=>$q->whereKey($me->id))->get(),'perms'=>self::PERMS]);
+    }
+    public function person(User $user){
+        $me=auth()->user(); abort_unless($me->id===$user->id||$me->allows('users.view'),403);
+        $see=$me->is_admin||($me->id===$user->id&&$me->allows('tasks.view'));
+        return view('person',['u'=>$user,'tasks'=>$see?$user->tasks()->latest()->get():[],'perms'=>self::PERMS]);
+    }
+    public function members(Request $r, Room $room){
+        $this->member($room); $this->need('chat.groups'); abort_if($room->key,403);
+        $d=$r->validate(['members'=>'array','members.*'=>'exists:users,id']); $room->users()->sync([...($d['members']??[]),auth()->id()]); return back();
+    }
     public function saveTask(Request $r, ?Task $task=null){
         $this->need($task?'tasks.update':'tasks.create'); $me=$r->user();
         if($task) abort_unless($me->is_admin||$task->user_id===$me->id,403);
@@ -72,15 +85,18 @@ class App extends Controller {
     }
     public function messages(Request $r, Room $room){
         $this->member($room);
-        return Message::with('user:id,name')->where('room_id',$room->id)->where('id','>',$r->integer('after'))->orderBy('id')->limit(100)->get()
+        $list=Message::with('user:id,name')->where('room_id',$room->id)->where('id','>',$r->integer('after'))->orderBy('id')->limit(100)->get()
             ->map(fn($m)=>['id'=>$m->id,'mine'=>$m->user_id===auth()->id(),'name'=>$m->user->name,'body'=>$m->body,'file'=>$m->file?url("messages/$m->id/file"):null,'fileName'=>$m->file_name,'mime'=>$m->mime,'time'=>$m->created_at->format('H:i')]);
+        if($list->isNotEmpty()) $room->users()->updateExistingPivot(auth()->id(),['last_read_id'=>$list->last()['id']]);
+        $read=$room->users()->whereKeyNot(auth()->id())->withPivot('last_read_id')->get()->min('pivot.last_read_id');
+        return ['messages'=>$list,'read'=>(int)$read];
     }
     public function send(Request $r, Room $room){
         $this->member($room); $this->need('chat.create');
         $d=$r->validate(['body'=>'required_without:file|nullable|max:5000','file'=>'nullable|file|max:25600|mimes:jpg,jpeg,png,webp,gif,pdf,doc,docx,xls,xlsx,zip,txt,mp3,ogg,webm,mp4,m4a']);
         $m=['room_id'=>$room->id,'user_id'=>auth()->id(),'body'=>$d['body']??null];
         if($f=$r->file('file')) $m+=['file'=>$f->store('chat','local'),'file_name'=>$f->getClientOriginalName(),'mime'=>$f->getMimeType()];
-        Message::create($m); return response()->noContent();
+        Message::create($m); rescue(fn()=>broadcast(new \App\Events\MessageSent($room->id))); return response()->noContent();
     }
     public function messageFile(Message $message){
         $this->member(Room::findOrFail($message->room_id)); abort_unless($message->file,404);

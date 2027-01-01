@@ -3,6 +3,8 @@
 ```
 composer install
 cp .env.example .env && php artisan key:generate
+# أنشئ قاعدة MySQL باسم turath_task واملأ REVERB_APP_ID/KEY/SECRET بقيم عشوائية
+# وشغّل في نافذة ثانية: php artisan reverb:start
 # أضف ADMIN_EMAIL و ADMIN_PASSWORD (12 حرفاً على الأقل) في .env
 php artisan migrate --seed && php artisan serve
 ```
